@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>독서로 DLS 도서 등록 도우미</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --line: #dfe3e8; --text: #1f2933; --muted: #6b7785;
+    --accent: #1d6fd8; --accent-weak: #e8f0fc; --ok: #1f8a4c; --warn: #b7791f; --err: #c53030;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+  header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 14px 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
+  section.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; }
+  section.panel > h2 { font-size: 15px; margin: 0 0 10px; }
+  details > summary { cursor: pointer; font-weight: 600; font-size: 15px; }
+  details[open] > summary { margin-bottom: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 16px; }
+  label.f { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  label.f input, label.f select { font-size: 14px; }
+  input, select, button { font-family: inherit; }
+  input[type=text], input[type=number], input[type=password], select {
+    padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; background: #fff; color: var(--text);
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+  button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 5px; background: #fff; cursor: pointer; font-size: 14px; }
+  button:hover { background: #f0f2f5; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #185fba; }
+  button.danger { color: var(--err); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .hint { color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+  #isbnInput { font-size: 20px; padding: 10px 12px; width: 340px; letter-spacing: 1px; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .toolbar .spacer { flex: 1; }
+  .count { color: var(--muted); }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
+  table.books { border-collapse: collapse; width: 100%; min-width: 1450px; background: #fff; }
+  table.books th, table.books td { border-bottom: 1px solid var(--line); padding: 3px 4px; text-align: left; vertical-align: middle; }
+  table.books th { background: #f0f3f7; font-size: 12.5px; font-weight: 600; white-space: nowrap; padding: 7px 5px; position: sticky; top: 0; }
+  table.books td input { width: 100%; border: 1px solid transparent; padding: 5px 5px; border-radius: 4px; background: transparent; font-size: 13.5px; }
+  table.books td input:hover { border-color: var(--line); }
+  table.books td input:focus { background: #fff; }
+  table.books td input.auto { color: #3b4a5a; background: #f7f9fb; }
+  table.books td input.manual { background: #fff8e6; }
+  table.books td.callno { font-weight: 700; white-space: nowrap; font-family: Consolas, monospace; font-size: 13.5px; padding: 0 8px; }
+  table.books td.num { color: var(--muted); text-align: right; width: 34px; }
+  table.books tr.dup td.callno { color: var(--warn); }
+  .status { font-size: 12px; white-space: nowrap; }
+  .status.ok { color: var(--ok); } .status.warn { color: var(--warn); } .status.err { color: var(--err); } .status.busy { color: var(--accent); }
+  .w-reg { min-width: 115px; } .w-isbn { min-width: 140px; } .w-title { min-width: 220px; } .w-author { min-width: 150px; }
+  .w-pub { min-width: 110px; } .w-year { min-width: 60px; } .w-kdc { min-width: 75px; } .w-mark { min-width: 90px; } .w-small { min-width: 55px; } .w-price { min-width: 75px; }
+  .empty { text-align: center; color: var(--muted); padding: 30px !important; }
+  table.cols { border-collapse: collapse; }
+  table.cols td, table.cols th { padding: 4px 6px; border-bottom: 1px solid var(--line); font-size: 13px; text-align: left; }
+  table.cols input[type=text] { width: 180px; }
+  #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1f2933; color: #fff; padding: 10px 18px; border-radius: 6px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10; max-width: 90vw; }
+  #toast.show { opacity: .95; }
+  kbd { background: #eef1f4; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 12px; }
+  .mark-test { font-family: Consolas, monospace; font-weight: 700; color: var(--accent); margin-left: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📚 독서로 DLS 도서 등록 도우미</h1>
+  <span class="sub">ISBN 조회 → 청구기호·등록번호 자동 생성 → 일괄등록용 엑셀 내보내기</span>
+</header>
+
+<main>
+  <!-- 설정 -->
+  <section class="panel">
+    <details id="settingsBox">
+      <summary>⚙️ 설정 (API 키 · 등록번호 · 별치기호)</summary>
+
+      <div class="grid">
+        <label class="f">국립중앙도서관 ISBN 서지정보 API 인증키
+          <input type="password" id="setNlKey" placeholder="없으면 비워두세요" autocomplete="off">
+        </label>
+        <label class="f">알라딘 TTBKey
+          <input type="password" id="setAladinKey" placeholder="없으면 비워두세요" autocomplete="off">
+        </label>
+        <label class="f">등록번호 접두어
+          <input type="text" id="setRegPrefix" placeholder="예: EM">
+        </label>
+        <label class="f">등록번호 숫자 자릿수 (0으로 채움)
+          <input type="number" id="setRegDigits" min="1" max="12">
+        </label>
+        <label class="f">다음에 부여할 등록번호 (숫자)
+          <input type="number" id="setRegNext" min="0">
+        </label>
+        <label class="f">기본 별치기호
+          <input type="text" id="setShelf" placeholder="예: 비워두기 / R / J">
+        </label>
+        <label class="f">저작기호(서명 첫 글자 초성) 붙이기
+          <select id="setWorkMark">
+            <option value="1">붙임 (예: 김64ㅅ)</option>
+            <option value="0">안 붙임 (예: 김64)</option>
+          </select>
+        </label>
+        <label class="f">복본기호 표기
+          <select id="setCopyFmt">
+            <option value="c.">c.2, c.3 …</option>
+            <option value="=">=2, =3 …</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint">
+        · 키는 이 PC의 브라우저(localStorage)에만 저장됩니다. 공용 PC라면 작업 후 지워주세요.<br>
+        · 키가 없으면 Google Books로 조회를 시도합니다. 한국 도서는 결과가 없거나 분류기호(KDC)가 빠지는 경우가 많습니다.
+        정확한 KDC가 필요하면 <b>국립중앙도서관 ISBN 서지정보 Open API</b>(무료) 키 발급을 권장합니다.<br>
+        · 등록번호 형식은 학교마다 다릅니다. 현재 DLS의 마지막 등록번호를 확인한 뒤 그 다음 번호를 넣어주세요.
+      </p>
+
+      <h3 style="font-size:14px;margin:16px 0 6px">저자기호 확인 (리재철 한글순도서기호법 제5표)</h3>
+      <div class="row">
+        <input type="text" id="markTestName" placeholder="저자명 (예: 김영하)" style="width:160px">
+        <input type="text" id="markTestTitle" placeholder="서명 (예: 살인자의 기억법)" style="width:220px">
+        <span class="mark-test" id="markTestOut"></span>
+      </div>
+
+      <details style="margin-top:16px">
+      <summary style="font-size:14px">엑셀 내보내기 열 구성</summary>
+      <p class="hint">DLS 일괄등록(반입) 양식의 열 순서·제목에 맞게 바꿔 쓰세요. 실제 양식과 다르면 업로드가 거부될 수 있습니다.</p>
+      <table class="cols">
+        <thead><tr><th>순서</th><th>엑셀 열 제목</th><th>들어갈 값</th><th></th></tr></thead>
+        <tbody id="colsBody"></tbody>
+      </table>
+      <div class="row" style="margin-top:8px">
+        <button id="btnAddCol">+ 열 추가</button>
+        <button id="btnResetCols">기본값으로</button>
+      </div>
+      </details>
+    </details>
+  </section>
+
+  <!-- 입력 -->
+  <section class="panel">
+    <h2>1. ISBN 입력</h2>
+    <div class="row">
+      <input type="text" id="isbnInput" placeholder="바코드를 찍거나 ISBN 입력 후 Enter" autocomplete="off" autofocus>
+      <button class="primary" id="btnLookup">조회·추가</button>
+      <button id="btnManual">빈 줄 추가 (직접 입력)</button>
+    </div>
+    <p class="hint">
+      바코드 스캐너는 대부분 숫자 뒤에 Enter를 보내므로 연속으로 찍으면 됩니다. ISBN-10도 자동으로 13자리로 바꿉니다.
+      같은 ISBN을 다시 찍으면 <b>복본</b>으로 추가됩니다. 여러 개를 한 번에 붙여넣어도(줄바꿈·쉼표 구분) 됩니다.
+    </p>
+  </section>
+
+  <!-- 목록 -->
+  <section class="panel">
+    <h2>2. 등록 목록 확인·수정</h2>
+    <div class="toolbar">
+      <span class="count" id="countLabel">0권</span>
+      <span class="spacer"></span>
+      <button id="btnRenumber" title="목록 순서대로 등록번호를 다시 매깁니다">등록번호 다시 매기기</button>
+      <button id="btnRetry" title="찾지 못한 행을 다시 조회합니다">미조회 다시 조회</button>
+      <button class="primary" id="btnXlsx">엑셀(.xlsx) 내보내기</button>
+      <button id="btnCsv">CSV 내보내기</button>
+      <button class="danger" id="btnClear">전체 삭제</button>
+    </div>
+    <div class="table-wrap">
+      <table class="books">
+        <thead>
+          <tr>
+            <th>#</th><th>등록번호</th><th>ISBN</th><th>서명</th><th>저자</th><th title="저자기호를 만들 때 쓰는 이름. 외국인은 성만 남기세요.">기호용 이름</th>
+            <th>출판사</th><th>발행년</th><th>분류(KDC)</th><th>저자기호</th><th>권차</th><th>복본</th><th>별치</th>
+            <th>청구기호</th><th>가격</th><th>상태</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="booksBody"></tbody>
+      </table>
+    </div>
+    <p class="hint">
+      노란 칸은 직접 고친 값입니다(자동 계산이 덮어쓰지 않음). 지우면 다시 자동 계산됩니다.
+      KDC가 '추정'으로 표시된 행은 ISBN 부가기호에서 가져온 값이라 반드시 확인하세요.
+    </p>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+/* =========================================================
+ * 저장소
+ * ========================================================= */
+const STORE_KEY = 'dls-helper-v1';
+
+const FIELD_LABELS = {
+  regNo: '등록번호', isbn: 'ISBN', title: '서명', author: '저자', authorKey: '기호용 이름',
+  publisher: '출판사', year: '발행년', kdc: '분류기호(KDC)', authorMark: '저자기호', vol: '권차기호',
+  copy: '복본기호', shelf: '별치기호', callNo: '청구기호(전체)', price: '가격', pages: '페이지',
+  addCode: '부가기호', empty: '(빈 칸)'
+};
+
+const DEFAULT_COLS = [
+  { header: '등록번호', field: 'regNo' },
+  { header: 'ISBN', field: 'isbn' },
+  { header: '서명', field: 'title' },
+  { header: '저자', field: 'author' },
+  { header: '출판사', field: 'publisher' },
+  { header: '발행년', field: 'year' },
+  { header: '별치기호', field: 'shelf' },
+  { header: '분류기호', field: 'kdc' },
+  { header: '도서기호', field: 'authorMark' },
+  { header: '권차기호', field: 'vol' },
+  { header: '복본기호', field: 'copy' },
+  { header: '청구기호', field: 'callNo' },
+  { header: '가격', field: 'price' },
+  { header: '페이지', field: 'pages' },
+];
+
+const DEFAULT_SETTINGS = {
+  nlKey: '', aladinKey: '', regPrefix: 'EM', regDigits: 7, regNext: 1,
+  shelf: '', workMark: '1', copyFmt: 'c.', cols: DEFAULT_COLS,
+};
+
+let state = load();
+
+function load() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (raw && raw.settings) {
+      return { settings: { ...DEFAULT_SETTINGS, ...raw.settings }, rows: raw.rows || [] };
+    }
+  } catch (e) { /* 손상된 저장값은 무시 */ }
+  return { settings: { ...DEFAULT_SETTINGS, cols: DEFAULT_COLS.map(c => ({ ...c })) }, rows: [] };
+}
+function save() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+
+/* =========================================================
+ * ISBN
+ * ========================================================= */
+function isbn13Check(d12) {
+  let s = 0;
+  for (let i = 0; i < 12; i++) s += (+d12[i]) * (i % 2 ? 3 : 1);
+  return String((10 - (s % 10)) % 10);
+}
+function isbn10Valid(d) {
+  let s = 0;
+  for (let i = 0; i < 10; i++) {
+    const v = d[i] === 'X' ? 10 : +d[i];
+    s += v * (10 - i);
+  }
+  return s % 11 === 0;
+}
+/** 입력 → { isbn, addCode, error } */
+function parseIsbn(input) {
+  const d = String(input).toUpperCase().replace(/[^0-9X]/g, '');
+  // 13자리 + 부가기호 5자리 (스캐너가 애드온 바코드까지 읽은 경우)
+  if (d.length === 18 && /^97[89]/.test(d)) {
+    const r = parseIsbn(d.slice(0, 13));
+    return { ...r, addCode: d.slice(13) };
+  }
+  if (d.length === 13) {
+    if (!/^\d{13}$/.test(d)) return { error: 'ISBN 형식 오류' };
+    if (isbn13Check(d.slice(0, 12)) !== d[12]) return { error: 'ISBN 체크숫자가 맞지 않습니다: ' + d };
+    return { isbn: d, addCode: '' };
+  }
+  if (d.length === 10) {
+    if (!/^\d{9}[\dX]$/.test(d) || !isbn10Valid(d)) return { error: 'ISBN-10 체크숫자가 맞지 않습니다: ' + d };
+    const b = '978' + d.slice(0, 9);
+    return { isbn: b + isbn13Check(b), addCode: '' };
+  }
+  return { error: `ISBN은 10자리 또는 13자리여야 합니다 (입력: ${d.length}자리)` };
+}
+
+/* =========================================================
+ * 저자기호 — 리재철 한글순도서기호법 제5표
+ *   성(첫 글자) + 이름 첫 자의 자음 기호 + 모음 기호 (+ 저작기호)
+ * ========================================================= */
+const CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+const JUNG = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
+const CONS_NUM = { 'ㄱ':'1','ㄲ':'1','ㄴ':'19','ㄷ':'2','ㄸ':'2','ㄹ':'29','ㅁ':'3','ㅂ':'4','ㅃ':'4',
+  'ㅅ':'5','ㅆ':'5','ㅇ':'6','ㅈ':'7','ㅉ':'7','ㅊ':'8','ㅋ':'87','ㅌ':'88','ㅍ':'89','ㅎ':'9' };
+const VOWEL_NUM = { 'ㅏ':'2','ㅐ':'3','ㅑ':'3','ㅒ':'3','ㅓ':'4','ㅔ':'4','ㅕ':'4','ㅖ':'4',
+  'ㅗ':'5','ㅘ':'5','ㅙ':'5','ㅚ':'5','ㅛ':'5','ㅜ':'6','ㅝ':'6','ㅞ':'6','ㅟ':'6','ㅠ':'6',
+  'ㅡ':'7','ㅢ':'7','ㅣ':'8' };
+// 초성이 ㅊ일 때 쓰는 모음표
+const VOWEL_NUM_CH = { 'ㅏ':'2','ㅐ':'2','ㅑ':'2','ㅒ':'2','ㅓ':'3','ㅔ':'3','ㅕ':'3','ㅖ':'3',
+  'ㅗ':'4','ㅘ':'4','ㅙ':'4','ㅚ':'4','ㅛ':'4','ㅜ':'5','ㅝ':'5','ㅞ':'5','ㅟ':'5','ㅠ':'5',
+  'ㅡ':'5','ㅢ':'5','ㅣ':'6' };
+
+function isHangul(ch) { const c = ch.charCodeAt(0); return c >= 0xAC00 && c <= 0xD7A3; }
+function decompose(ch) {
+  const c = ch.charCodeAt(0) - 0xAC00;
+  return { cho: CHO[Math.floor(c / 588)], jung: JUNG[Math.floor((c % 588) / 28)] };
+}
+/** 서명에서 저작기호(첫 한글 글자의 초성) */
+function workMark(title) {
+  const t = String(title || '').replace(/^[\s\[\(<〈《「『"'“‘]+/, '');
+  for (const ch of t) {
+    if (isHangul(ch)) return decompose(ch).cho;
+    if (/[A-Za-z]/.test(ch)) return ch.toLowerCase();
+    if (/[0-9]/.test(ch)) return ch;
+  }
+  return '';
+}
+function authorMark(name, title, withWork = true) {
+  const n = String(name || '').replace(/\s+/g, '');
+  if (!n) return '';
+  const first = n[0];
+  let mark;
+  if (isHangul(first)) {
+    mark = first;
+    const second = n[1];
+    if (second && isHangul(second)) {
+      const { cho, jung } = decompose(second);
+      mark += CONS_NUM[cho] + (cho === 'ㅊ' ? VOWEL_NUM_CH[jung] : VOWEL_NUM[jung]);
+    }
+  } else if (/[A-Za-z]/.test(first)) {
+    mark = first.toUpperCase();   // 서양 저자: 머리글자만 — 직접 확인 필요
+  } else {
+    mark = first;
+  }
+  return withWork ? mark + workMark(title) : mark;
+}
+
+/* =========================================================
+ * 저자 문자열 정리
+ * ========================================================= */
+const ROLE_RE = /(지은이|지음|글쓴이|글·그림|글\/그림|글과\s*그림|글|그림|엮은이|엮음|옮긴이|옮김|편저|편역|편|저자|공저|저|역|원작|감수|기획|사진|외\s*\d*\s*인?|외)$/;
+function cleanAuthor(raw) {
+  if (!raw) return '';
+  let s = String(raw).split(/[;,|]/)[0];
+  s = s.replace(/\(.*?\)/g, ' ').replace(/[:：]/g, ' ').trim();
+  s = s.replace(/^(지은이|글|저자|글·그림)\s+/, '');
+  for (let i = 0; i < 3; i++) s = s.replace(ROLE_RE, '').trim();
+  return s.replace(/\s+/g, ' ').trim();
+}
+/** 저자기호용 이름: 외국인(띄어쓴 이름)은 마지막 단어(성)만 */
+function authorKeyFrom(author) {
+  const a = cleanAuthor(author);
+  const parts = a.split(' ').filter(Boolean);
+  if (parts.length > 1) return parts[parts.length - 1];
+  return a;
+}
+
+/* =========================================================
+ * 서지정보 조회
+ * ========================================================= */
+function pickYear(s) { const m = String(s || '').match(/(1[5-9]|20)\d{2}/); return m ? m[0] : ''; }
+
+async function lookupNL(isbn, key) {
+  const url = `https://www.nl.go.kr/seoji/SearchApi.do?cert_key=${encodeURIComponent(key)}`
+    + `&result_style=json&page_no=1&page_size=1&isbn=${isbn}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('국립중앙도서관 응답 오류 ' + res.status);
+  const j = await res.json();
+  const d = j.docs && j.docs[0];
+  if (!d) return null;
+  return {
+    source: '국립중앙도서관',
+    title: (d.TITLE || '').trim(),
+    author: d.AUTHOR || '',
+    publisher: d.PUBLISHER || '',
+    year: pickYear(d.PUBLISH_PREDATE || d.REAL_PUBLISH_DATE),
+    kdc: (d.KDC || '').trim(),
+    addCode: (d.EA_ADD_CODE || '').trim(),
+    price: String(d.PRE_PRICE || '').replace(/[^0-9]/g, ''),
+    pages: String(d.PAGE || '').replace(/[^0-9]/g, ''),
+    vol: (d.VOL || '').trim(),
+  };
+}
+
+function jsonp(url, timeout = 10000) {
+  return new Promise((resolve, reject) => {
+    const cb = '__dls_cb_' + Math.random().toString(36).slice(2);
+    const s = document.createElement('script');
+    const timer = setTimeout(() => { cleanup(); reject(new Error('시간 초과')); }, timeout);
+    function cleanup() { clearTimeout(timer); delete window[cb]; s.remove(); }
+    window[cb] = data => { cleanup(); resolve(data); };
+    s.onerror = () => { cleanup(); reject(new Error('스크립트 로드 실패')); };
+    s.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + cb;
+    document.head.appendChild(s);
+  });
+}
+
+async function lookupAladin(isbn, key) {
+  const url = `https://www.aladin.co.kr/ttb/api/ItemLookUp.aspx?ttbkey=${encodeURIComponent(key)}`
+    + `&itemIdType=ISBN13&ItemId=${isbn}&output=js&Version=20131101&OptResult=subInfo`;
+  const j = await jsonp(url);
+  const d = j && j.item && j.item[0];
+  if (!d) return null;
+  return {
+    source: '알라딘',
+    title: d.title || '',
+    author: d.author || '',
+    publisher: d.publisher || '',
+    year: pickYear(d.pubDate),
+    price: d.priceStandard ? String(d.priceStandard) : '',
+    pages: d.subInfo && d.subInfo.itemPage ? String(d.subInfo.itemPage) : '',
+  };
+}
+
+async function lookupGoogle(isbn) {
+  const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`);
+  if (!res.ok) throw new Error('Google Books 응답 오류 ' + res.status);
+  const j = await res.json();
+  const v = j.items && j.items[0] && j.items[0].volumeInfo;
+  if (!v) return null;
+  return {
+    source: 'Google Books',
+    title: v.title + (v.subtitle ? ' : ' + v.subtitle : ''),
+    author: (v.authors || [])[0] || '',
+    publisher: v.publisher || '',
+    year: pickYear(v.publishedDate),
+    pages: v.pageCount ? String(v.pageCount) : '',
+  };
+}
+
+async function lookupOpenLibrary(isbn) {
+  const res = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`);
+  if (!res.ok) throw new Error('Open Library 응답 오류 ' + res.status);
+  const j = await res.json();
+  const v = j['ISBN:' + isbn];
+  if (!v) return null;
+  return {
+    source: 'Open Library',
+    title: v.title + (v.subtitle ? ' : ' + v.subtitle : ''),
+    author: (v.authors || [])[0]?.name || '',
+    publisher: (v.publishers || [])[0]?.name || '',
+    year: pickYear(v.publish_date),
+    pages: v.number_of_pages ? String(v.number_of_pages) : '',
+  };
+}
+
+/** 여러 출처를 차례로 조회해 빈 칸을 채운다 */
+async function lookupAll(isbn) {
+  const s = state.settings;
+  const tasks = [];
+  if (s.nlKey) tasks.push(['국립중앙도서관', () => lookupNL(isbn, s.nlKey)]);
+  if (s.aladinKey) tasks.push(['알라딘', () => lookupAladin(isbn, s.aladinKey)]);
+  tasks.push(['Google Books', () => lookupGoogle(isbn)]);
+  tasks.push(['Open Library', () => lookupOpenLibrary(isbn)]);
+
+  const merged = {}; const sources = []; const errors = [];
+  for (const [name, fn] of tasks) {
+    // 서명·저자·출판사·KDC가 모두 채워지면 더 묻지 않는다
+    if (merged.title && merged.author && merged.publisher && (merged.kdc || !s.nlKey)) break;
+    try {
+      const r = await fn();
+      if (!r) continue;
+      sources.push(r.source);
+      for (const [k, v] of Object.entries(r)) {
+        if (k !== 'source' && v && !merged[k]) merged[k] = v;
+      }
+    } catch (e) {
+      errors.push(`${name}: ${e.message === 'Failed to fetch' ? '접속 차단(CORS/네트워크)' : e.message}`);
+    }
+  }
+  return { data: merged, sources, errors };
+}
+
+/* =========================================================
+ * 행(도서) 관리
+ * ========================================================= */
+function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+function formatRegNo(n) {
+  const s = state.settings;
+  return (s.regPrefix || '') + String(n).padStart(Math.max(1, +s.regDigits || 1), '0');
+}
+function takeRegNo() {
+  const n = Math.max(0, parseInt(state.settings.regNext, 10) || 0);
+  state.settings.regNext = n + 1;
+  document.getElementById('setRegNext').value = state.settings.regNext;
+  return formatRegNo(n);
+}
+
+function makeRow(extra = {}) {
+  return {
+    id: newId(), regNo: takeRegNo(), isbn: '', addCode: '', title: '', author: '', authorKey: '',
+    publisher: '', year: '', kdc: '', kdcGuess: false, authorMark: '', authorMarkManual: false,
+    vol: '', copy: '', copyManual: false, shelf: state.settings.shelf || '', price: '', pages: '',
+    status: '', statusType: '', ...extra,
+  };
+}
+
+/** 저자기호·복본기호 등 자동 계산 값 갱신 */
+function recompute() {
+  const s = state.settings;
+  const seen = {};
+  for (const r of state.rows) {
+    if (!r.authorMarkManual) r.authorMark = authorMark(r.authorKey, r.title, s.workMark === '1');
+    if (r.isbn) {
+      // 같은 ISBN + 같은 권차 = 복본
+      const key = r.isbn + '|' + (r.vol || '');
+      seen[key] = (seen[key] || 0) + 1;
+      r._dupIndex = seen[key];
+      if (!r.copyManual) r.copy = seen[key] > 1 ? s.copyFmt + seen[key] : '';
+    } else {
+      r._dupIndex = 1;
+      if (!r.copyManual) r.copy = '';
+    }
+  }
+}
+function callNo(r) {
+  const vol = r.vol ? (/^v\./i.test(r.vol) ? r.vol : 'v.' + r.vol) : '';
+  return [r.shelf, r.kdc, r.authorMark, vol, r.copy].filter(x => String(x || '').trim()).join(' ');
+}
+
+/* =========================================================
+ * 화면
+ * ========================================================= */
+const COLS = [
+  ['regNo', 'w-reg'], ['isbn', 'w-isbn'], ['title', 'w-title'], ['author', 'w-author'], ['authorKey', 'w-mark'],
+  ['publisher', 'w-pub'], ['year', 'w-year'], ['kdc', 'w-kdc'], ['authorMark', 'w-mark'], ['vol', 'w-small'],
+  ['copy', 'w-small'], ['shelf', 'w-small'],
+];
+const tbody = document.getElementById('booksBody');
+
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c])); }
+
+function inputClass(r, f) {
+  if (f === 'authorMark') return r.authorMarkManual ? 'manual' : 'auto';
+  if (f === 'copy') return r.copyManual ? 'manual' : 'auto';
+  if (f === 'kdc' && r.kdcGuess) return 'manual';
+  return '';
+}
+
+function render() {
+  recompute();
+  if (!state.rows.length) {
+    tbody.innerHTML = '<tr><td colspan="17" class="empty">아직 추가된 도서가 없습니다. 위에서 ISBN을 입력하세요.</td></tr>';
+  } else {
+    tbody.innerHTML = state.rows.map((r, i) => `
+      <tr data-id="${r.id}" class="${r._dupIndex > 1 ? 'dup' : ''}">
+        <td class="num">${i + 1}</td>
+        ${COLS.map(([f, w]) => `<td class="${w}"><input data-f="${f}" class="${inputClass(r, f)}" value="${esc(r[f])}"
+           ${f === 'kdc' && r.kdcGuess ? 'title="ISBN 부가기호 기반 추정값 — 확인 필요"' : ''}></td>`).join('')}
+        <td class="callno">${esc(callNo(r))}</td>
+        <td class="w-price"><input data-f="price" value="${esc(r.price)}"></td>
+        <td class="status ${r.statusType}">${esc(r.status)}</td>
+        <td><button class="danger" data-act="del" title="삭제">✕</button></td>
+      </tr>`).join('');
+  }
+  document.getElementById('countLabel').textContent = `${state.rows.length}권`;
+  save();
+}
+
+/** 입력 중 포커스를 잃지 않도록 계산값만 갱신 */
+function refreshDerived() {
+  recompute();
+  for (const tr of tbody.querySelectorAll('tr[data-id]')) {
+    const r = state.rows.find(x => x.id === tr.dataset.id);
+    if (!r) continue;
+    for (const f of ['authorMark', 'copy']) {
+      const inp = tr.querySelector(`input[data-f="${f}"]`);
+      if (inp !== document.activeElement) inp.value = r[f];
+      inp.className = inputClass(r, f);
+    }
+    tr.querySelector('td.callno').textContent = callNo(r);
+    tr.classList.toggle('dup', r._dupIndex > 1);
+  }
+  save();
+}
+
+tbody.addEventListener('input', e => {
+  const inp = e.target.closest('input[data-f]');
+  if (!inp) return;
+  const r = state.rows.find(x => x.id === inp.closest('tr').dataset.id);
+  const f = inp.dataset.f;
+  r[f] = inp.value;
+  if (f === 'authorMark') r.authorMarkManual = inp.value.trim() !== '';
+  if (f === 'copy') r.copyManual = inp.value.trim() !== '';
+  if (f === 'kdc') { r.kdcGuess = false; inp.className = ''; inp.removeAttribute('title'); }
+  if (f === 'author') {
+    // 저자를 고치면 기호용 이름도 따라 바뀜 (기호용 이름 칸을 직접 고치지 않았을 때)
+    if (!r.authorKeyManual) {
+      r.authorKey = authorKeyFrom(r.author);
+      const k = inp.closest('tr').querySelector('input[data-f="authorKey"]');
+      k.value = r.authorKey;
+    }
+  }
+  if (f === 'authorKey') r.authorKeyManual = inp.value.trim() !== '';
+  refreshDerived();
+});
+tbody.addEventListener('change', e => {
+  // 비워서 자동으로 돌아간 칸 즉시 다시 그리기
+  const inp = e.target.closest('input[data-f]');
+  if (inp && ['authorMark', 'copy'].includes(inp.dataset.f) && !inp.value.trim()) refreshDerived();
+});
+tbody.addEventListener('click', e => {
+  const b = e.target.closest('button[data-act="del"]');
+  if (!b) return;
+  const id = b.closest('tr').dataset.id;
+  state.rows = state.rows.filter(r => r.id !== id);
+  render();
+});
+
+/* =========================================================
+ * 추가·조회
+ * ========================================================= */
+function setStatus(r, text, type) {
+  r.status = text; r.statusType = type;
+  const td = tbody.querySelector(`tr[data-id="${r.id}"] td.status`);
+  if (td) { td.textContent = text; td.className = 'status ' + type; }
+}
+
+async function fillRow(r) {
+  setStatus(r, '조회 중…', 'busy');
+  const { data, sources, errors } = await lookupAll(r.isbn);
+  if (!state.rows.includes(r)) return; // 조회 중 삭제됨
+  if (data.title) {
+    for (const k of ['title', 'author', 'publisher', 'year', 'price', 'pages', 'vol']) {
+      if (data[k] && !r[k]) r[k] = data[k];
+    }
+    r.author = cleanAuthor(r.author) || r.author;
+    if (!r.authorKeyManual) r.authorKey = authorKeyFrom(r.author);
+    if (data.addCode && !r.addCode) r.addCode = data.addCode;
+    if (data.kdc && (!r.kdc || r.kdcGuess)) { r.kdc = data.kdc; r.kdcGuess = false; }
+    guessKdc(r);
+    copyToDuplicates(r);
+    const warn = !r.kdc ? ' · KDC 직접 입력' : (r.kdcGuess ? ' · KDC 추정' : '');
+    setStatus(r, `✓ ${sources.join('+')}${warn}`, warn ? 'warn' : 'ok');
+  } else {
+    guessKdc(r);
+    setStatus(r, errors.length ? `찾지 못함 (${errors.join(' / ')})` : '찾지 못함 — 직접 입력', 'err');
+  }
+  render();
+}
+
+/** 조회가 끝나기 전에 추가된 복본 행에도 서지정보를 채운다 */
+function copyToDuplicates(src) {
+  for (const r of state.rows) {
+    if (r === src || r.isbn !== src.isbn || r.title) continue;
+    for (const k of ['title', 'author', 'authorKey', 'authorKeyManual', 'publisher', 'year', 'kdc', 'kdcGuess',
+                     'price', 'pages', 'vol', 'addCode']) if (!r[k]) r[k] = src[k];
+    r.status = '복본'; r.statusType = 'ok';
+  }
+}
+
+/** KDC가 없으면 ISBN 부가기호 뒤 3자리(내용분류)를 추정값으로 */
+function guessKdc(r) {
+  if (!r.kdc && /^\d{5}$/.test(r.addCode || '')) {
+    r.kdc = r.addCode.slice(2);
+    r.kdcGuess = true;
+  }
+}
+
+async function addIsbns(text) {
+  const tokens = String(text).split(/[\s,;]+/).filter(Boolean);
+  const added = [];
+  for (const t of tokens) {
+    const p = parseIsbn(t);
+    if (p.error) { toast(p.error); continue; }
+    const dup = state.rows.find(r => r.isbn === p.isbn);
+    const r = makeRow({ isbn: p.isbn, addCode: p.addCode || '' });
+    if (dup) {
+      // 복본: 서지정보를 복사하고 조회 생략
+      for (const k of ['title', 'author', 'authorKey', 'authorKeyManual', 'publisher', 'year', 'kdc', 'kdcGuess',
+                       'price', 'pages', 'vol', 'shelf', 'addCode']) r[k] = dup[k];
+      r.status = '복본'; r.statusType = 'ok';
+      toast(`복본으로 추가: ${dup.title || p.isbn}`);
+    }
+    state.rows.push(r);
+    added.push({ r, needLookup: !dup });
+  }
+  render();
+  for (const { r, needLookup } of added) if (needLookup) await fillRow(r);
+}
+
+const isbnInput = document.getElementById('isbnInput');
+isbnInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); submitIsbn(); }
+});
+isbnInput.addEventListener('paste', e => {
+  const text = (e.clipboardData || window.clipboardData).getData('text');
+  if (/[\n,;]/.test(text.trim())) { e.preventDefault(); addIsbns(text); }
+});
+document.getElementById('btnLookup').onclick = submitIsbn;
+function submitIsbn() {
+  const v = isbnInput.value.trim();
+  if (!v) return;
+  isbnInput.value = '';
+  isbnInput.focus();
+  addIsbns(v);
+}
+document.getElementById('btnManual').onclick = () => {
+  state.rows.push(makeRow({ status: '직접 입력', statusType: 'warn' }));
+  render();
+  const last = tbody.querySelector('tr:last-child input[data-f="isbn"]');
+  if (last) last.focus();
+};
+document.getElementById('btnRetry').onclick = async () => {
+  const targets = state.rows.filter(r => r.isbn && !r.title);
+  if (!targets.length) return toast('다시 조회할 행이 없습니다.');
+  for (const r of targets) await fillRow(r);
+};
+document.getElementById('btnRenumber').onclick = () => {
+  if (!state.rows.length) return;
+  const startStr = prompt('첫 번째 행에 부여할 등록번호 숫자를 입력하세요.\n(현재 첫 행: ' + state.rows[0].regNo + ')',
+    String(parseInt(String(state.rows[0].regNo).replace(/\D/g, ''), 10) || state.settings.regNext));
+  if (startStr === null) return;
+  const start = parseInt(startStr, 10);
+  if (isNaN(start)) return toast('숫자를 입력하세요.');
+  state.rows.forEach((r, i) => { r.regNo = formatRegNo(start + i); });
+  state.settings.regNext = start + state.rows.length;
+  document.getElementById('setRegNext').value = state.settings.regNext;
+  render();
+  toast(`등록번호를 ${formatRegNo(start)}부터 다시 매겼습니다.`);
+};
+document.getElementById('btnClear').onclick = () => {
+  if (!state.rows.length) return;
+  if (!confirm(`목록의 ${state.rows.length}권을 모두 삭제할까요?\n(다음 등록번호 설정은 그대로 유지됩니다)`)) return;
+  state.rows = [];
+  render();
+};
+
+/* =========================================================
+ * 내보내기
+ * ========================================================= */
+function exportMatrix() {
+  recompute();
+  const cols = state.settings.cols;
+  const head = cols.map(c => c.header);
+  const body = state.rows.map(r => cols.map(c => {
+    if (c.field === 'callNo') return callNo(r);
+    if (c.field === 'empty') return '';
+    return String(r[c.field] ?? '');
+  }));
+  return [head, ...body];
+}
+function stamp() {
+  const d = new Date(); const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;
+}
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function checkBeforeExport() {
+  if (!state.rows.length) { toast('내보낼 도서가 없습니다.'); return false; }
+  const missing = state.rows.filter(r => !r.title || !r.kdc).length;
+  const guess = state.rows.filter(r => r.kdcGuess).length;
+  if (missing || guess) {
+    const msg = [missing && `서명 또는 분류기호가 빈 행: ${missing}개`, guess && `KDC 추정값 행: ${guess}개`]
+      .filter(Boolean).join('\n');
+    return confirm(msg + '\n\n그래도 내보낼까요?');
+  }
+  return true;
+}
+document.getElementById('btnCsv').onclick = () => {
+  if (!checkBeforeExport()) return;
+  const csv = exportMatrix().map(row => row.map(v => {
+    // 엑셀이 ISBN·등록번호를 숫자로 바꾸지 않도록 ="..." 형식은 쓰지 않고 그대로 따옴표 처리
+    return '"' + String(v).replace(/"/g, '""') + '"';
+  }).join(',')).join('\r\n');
+  download(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }), `DLS_등록목록_${stamp()}.csv`);
+};
+document.getElementById('btnXlsx').onclick = () => {
+  if (!checkBeforeExport()) return;
+  download(makeXlsx(exportMatrix(), '등록목록'), `DLS_등록목록_${stamp()}.xlsx`);
+};
+
+/* ---------- 최소 xlsx 생성기 (외부 라이브러리 없이, 모든 칸을 텍스트로) ---------- */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t;
+})();
+function crc32(buf) { let c = 0xFFFFFFFF; for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+
+function zipStore(files) {
+  const enc = new TextEncoder();
+  const parts = []; const central = []; let offset = 0;
+  for (const { name, data } of files) {
+    const nameB = enc.encode(name); const dataB = typeof data === 'string' ? enc.encode(data) : data;
+    const crc = crc32(dataB);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true); lh.setUint32(14, crc, true);
+    lh.setUint32(18, dataB.length, true); lh.setUint32(22, dataB.length, true); lh.setUint16(26, nameB.length, true); lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), nameB, dataB);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+    ch.setUint16(10, 0, true); ch.setUint16(12, 0, true); ch.setUint16(14, 0x21, true); ch.setUint32(16, crc, true);
+    ch.setUint32(20, dataB.length, true); ch.setUint32(24, dataB.length, true); ch.setUint16(28, nameB.length, true);
+    ch.setUint16(30, 0, true); ch.setUint16(32, 0, true); ch.setUint16(34, 0, true); ch.setUint16(36, 0, true);
+    ch.setUint32(38, 0, true); ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), nameB);
+    offset += 30 + nameB.length + dataB.length;
+  }
+  const cdSize = central.reduce((a, b) => a + b.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)],
+    { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+function xmlEsc(s) {
+  return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]))
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+}
+function colName(i) { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+function makeXlsx(matrix, sheetName) {
+  const rowsXml = matrix.map((row, ri) => `<row r="${ri + 1}">` + row.map((v, ci) =>
+    `<c r="${colName(ci)}${ri + 1}" t="inlineStr"${ri === 0 ? ' s="1"' : ''}><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`
+  ).join('') + '</row>').join('');
+  const widths = (matrix[0] || []).map((_, ci) => {
+    const w = Math.min(50, Math.max(8, ...matrix.map(r => [...String(r[ci] || '')].reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? 2 : 1), 0) + 2)));
+    return `<col min="${ci + 1}" max="${ci + 1}" width="${w}" customWidth="1"/>`;
+  }).join('');
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${widths ? `<cols>${widths}</cols>` : ''}<sheetData>${rowsXml}</sheetData></worksheet>`;
+  const files = [
+    { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
+    { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xmlEsc(sheetName)}" sheetId="1" r:id="rId1"/></sheets></workbook>` },
+    { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+    { name: 'xl/styles.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="0"/><fonts count="2"><font><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><name val="맑은 고딕"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>` },
+    { name: 'xl/worksheets/sheet1.xml', data: sheet },
+  ];
+  return zipStore(files);
+}
+
+/* =========================================================
+ * 설정 화면
+ * ========================================================= */
+const settingInputs = {
+  nlKey: 'setNlKey', aladinKey: 'setAladinKey', regPrefix: 'setRegPrefix', regDigits: 'setRegDigits',
+  regNext: 'setRegNext', shelf: 'setShelf', workMark: 'setWorkMark', copyFmt: 'setCopyFmt',
+};
+for (const [k, id] of Object.entries(settingInputs)) {
+  const el = document.getElementById(id);
+  el.value = state.settings[k];
+  el.addEventListener('input', () => {
+    state.settings[k] = el.type === 'number' ? (parseInt(el.value, 10) || 0) : el.value.trim();
+    if (k === 'workMark' || k === 'copyFmt') render(); else save();
+  });
+  el.addEventListener('change', () => { if (k === 'workMark' || k === 'copyFmt') render(); });
+}
+
+function renderCols() {
+  const cols = state.settings.cols;
+  const opts = Object.entries(FIELD_LABELS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+  document.getElementById('colsBody').innerHTML = cols.map((c, i) => `
+    <tr data-i="${i}">
+      <td>${colName(i)}</td>
+      <td><input type="text" data-k="header" value="${esc(c.header)}"></td>
+      <td><select data-k="field">${opts}</select></td>
+      <td><button data-a="up" title="위로">▲</button> <button data-a="down" title="아래로">▼</button> <button data-a="del" class="danger" title="삭제">✕</button></td>
+    </tr>`).join('');
+  document.querySelectorAll('#colsBody tr').forEach((tr, i) => { tr.querySelector('select').value = cols[i].field; });
+}
+document.getElementById('colsBody').addEventListener('input', e => {
+  const tr = e.target.closest('tr'); const i = +tr.dataset.i; const k = e.target.dataset.k;
+  if (k) { state.settings.cols[i][k] = e.target.value; save(); }
+});
+document.getElementById('colsBody').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const i = +b.closest('tr').dataset.i; const cols = state.settings.cols;
+  if (b.dataset.a === 'del') cols.splice(i, 1);
+  if (b.dataset.a === 'up' && i > 0) [cols[i - 1], cols[i]] = [cols[i], cols[i - 1]];
+  if (b.dataset.a === 'down' && i < cols.length - 1) [cols[i + 1], cols[i]] = [cols[i], cols[i + 1]];
+  save(); renderCols();
+});
+document.getElementById('btnAddCol').onclick = () => { state.settings.cols.push({ header: '새 열', field: 'empty' }); save(); renderCols(); };
+document.getElementById('btnResetCols').onclick = () => {
+  if (!confirm('엑셀 열 구성을 기본값으로 되돌릴까요?')) return;
+  state.settings.cols = DEFAULT_COLS.map(c => ({ ...c })); save(); renderCols();
+};
+
+// 저자기호 확인
+function updateMarkTest() {
+  const name = authorKeyFrom(document.getElementById('markTestName').value);
+  const out = authorMark(name, document.getElementById('markTestTitle').value, state.settings.workMark === '1');
+  document.getElementById('markTestOut').textContent = out ? '→ ' + out : '';
+}
+document.getElementById('markTestName').addEventListener('input', updateMarkTest);
+document.getElementById('markTestTitle').addEventListener('input', updateMarkTest);
+
+/* ========================================================= */
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+// 처음 실행 시 키가 없으면 설정 열어두기
+if (!state.settings.nlKey && !state.settings.aladinKey && !state.rows.length) document.getElementById('settingsBox').open = true;
+renderCols();
+render();
+</script>
+</body>
+</html>
